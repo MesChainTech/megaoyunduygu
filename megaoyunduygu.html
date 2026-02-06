@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Duygular Atlası | Konfeti & Kart Animasyonu</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&family=Orbitron:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root { --mor: #9b59b6; --pembe: #ff78cb; --sari: #f1c40f; --mavi: #3498db; --danger: #e74c3c; --accent: #1abc9c; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Fredoka', sans-serif; background: #e0f7fa; margin: 0; height: 100vh; display: flex; overflow: hidden; }
+
+        /* YAN PANEL */
+        .side-panel { width: 420px; height: 100vh; background: white; border-right: 5px solid var(--mor); padding: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 100; box-shadow: 10px 0 30px rgba(0,0,0,0.1); }
+        
+        /* OYUN ALANI */
+        .board-panel { flex: 1; height: 100vh; position: relative; display: flex; align-items: center; justify-content: center; background-image: radial-gradient(var(--mavi) 1px, transparent 1px); background-size: 30px 30px; }
+        
+        /* ÜLKE KUTULARI (KÖŞELER) */
+        .bin { position: absolute; width: 105px; height: 105px; background: white; border: 4px solid var(--mor); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; font-size: 0.7rem; z-index: 10; transition: 0.3s; }
+        .bin-tr { top: 20px; left: 20px; border-color: #e74c3c; }
+        .bin-jp { top: 20px; right: 20px; border-color: #34495e; }
+        .bin-us { bottom: 20px; left: 20px; border-color: #2980b9; }
+        .bin-ps { bottom: 20px; right: 20px; border-color: #27ae60; }
+        .bin-active { transform: scale(1.25); box-shadow: 0 0 40px var(--sari); }
+
+        /* BOARD */
+        .grid-board { display: grid; grid-template-columns: repeat(6, 70px); grid-template-rows: repeat(6, 70px); gap: 6px; padding: 10px; background: white; border-radius: 25px; border: 5px solid var(--pembe); }
+        .square { width: 70px; height: 70px; background: #f9f9f9; border: 2px solid #eee; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 900; position: relative; font-size: 0.8rem; color: var(--mor); }
+        .square.kodes { background: var(--danger); color: white; border: 3px solid white; box-shadow: 0 0 15px var(--danger); }
+        .pawn { width: 18px; height: 18px; border-radius: 50%; border: 2px solid white; position: absolute; transition: 0.5s; z-index: 50; }
+
+        /* QUIZ VE ANİMASYONLAR */
+        .quiz-card { background: white; border-radius: 25px; padding: 15px; border: 4px solid var(--mavi); text-align: center; }
+        .flag-box { width: 130px; height: 85px; margin: 10px auto; border: 3px solid var(--pembe); border-radius: 10px; overflow: hidden; background: #eee; position: relative; }
+        .flag-box img { width: 100%; height: 100%; object-fit: contain; }
+        .btn-game { width: 100%; padding: 12px; background: var(--mor); color: white; border: none; border-radius: 50px; font-family: 'Orbitron'; cursor: pointer; font-size: 1rem; margin-top: 8px; box-shadow: 0 4px 0 #7d3c98; }
+        
+        /* UÇAN KART */
+        .flying-card { position: fixed; width: 100px; height: 65px; z-index: 2000; pointer-events: none; transition: 1s cubic-bezier(0.68, -0.55, 0.27, 1.55); border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+
+        /* KONFETİ */
+        .confetti { position: absolute; width: 10px; height: 10px; z-index: 1500; pointer-events: none; animation: fall linear forwards; }
+        @keyframes fall { to { transform: translateY(100vh) rotate(720deg); } }
+
+        #adminUI { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1a1a2e; color: white; padding: 25px; border-radius: 20px; border: 4px solid var(--accent); z-index: 3000; width: 500px; display: none; max-height: 80vh; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+<aside class="side-panel">
+    <h2 style="color:var(--mor); font-family:'Orbitron'; margin:0; font-size: 1.5rem;">DUYGULAR ATLASI</h2>
+    <div id="scoreList" style="flex: 1; overflow-y: auto; background:#f0fbff; border-radius:15px; padding:10px;"></div>
+
+    <div id="quizContainer">
+        <div id="mod-draw">
+            <h3 id="turnLabel" style="text-align:center; margin:5px;">Sıra: -</h3>
+            <div onclick="drawCard()" style="width:90px; height:130px; background:var(--mor); border:4px solid white; border-radius:20px; margin:10px auto; cursor:pointer; font-size:3.5rem; display:flex; align-items:center; justify-content:center; color:white; box-shadow: 0 8px 0 #7d3c98;">?</div>
+            <p style="text-align:center; font-size: 0.8rem;">Sayı Kartı Çek!</p>
+        </div>
+
+        <div id="mod-quiz" style="display:none;" class="quiz-card">
+            <h4 id="cardInfo" style="color:var(--mor); margin:0;">#0</h4>
+            <div id="stage-flag">
+                <div class="flag-box" id="currentFlagBox"><img id="qFlag" src=""></div>
+                <p style="font-size:0.8rem;">Bu bayrak kimin?</p>
+                <input type="text" id="flagIn" placeholder="Ülke ismi..." style="width:100%; padding:10px; border-radius:10px; text-align:center; border: 2px solid var(--mor);">
+                <button class="btn-game" onclick="checkFlag()">BİLDİM!</button>
+            </div>
+            <div id="stage-emotion" style="display:none;">
+                <p id="scenarioText" style="font-size:0.8rem; font-weight:bold; background:#f1f2f6; padding:8px; border-radius:8px;"></p>
+                <div class="emoji-grid" id="palette"></div>
+            </div>
+            <div id="stage-fail" style="display:none;">
+                <p id="correctReveal" style="color:var(--danger); font-weight:bold; font-size:0.9rem;"></p>
+                <button class="btn-game" style="background:#444;" onclick="directPenalty()">1. CEZAYI ÇEK</button>
+                <button class="btn-game" style="background:var(--accent);" onclick="startEmotionStage(true)">2. DUYGU KARTI</button>
+            </div>
+        </div>
+    </div>
+    <div onclick="openAdmin()" style="font-size:0.6rem; color:gray; cursor:pointer; text-align:center; margin-top:5px;">⚙️ Admin (Şifre: 1234)</div>
+</aside>
+
+<main class="board-panel">
+    <div class="bin bin-tr" id="bin-tr">🇹🇷 TÜRKİYE<br><span id="count-tr">0</span></div>
+    <div class="bin bin-jp" id="bin-jp">🇯🇵 JAPONYA<br><span id="count-jp">0</span></div>
+    <div class="bin bin-us" id="bin-us">🇺🇸 ABD<br><span id="count-us">0</span></div>
+    <div class="bin bin-ps" id="bin-ps">🇵🇸 FİLİSTİN<br><span id="count-ps">0</span></div>
+    <div class="grid-board" id="board"></div>
+</main>
+
+<div id="lobby" style="position:fixed; width:100%; height:100%; background:var(--mor); z-index:2000; display:flex; flex-direction:column; align-items:center; justify-content:center; color:white;">
+    <h1>🎈 TURNUVA LOBİSİ</h1>
+    <div id="pInputList">
+        <input type="text" class="p-input" placeholder="1. Öğrenci" style="padding:12px; border-radius:12px; margin:5px; width:250px;">
+        <input type="text" class="p-input" placeholder="2. Öğrenci" style="padding:12px; border-radius:12px; margin:5px; width:250px;">
+    </div>
+    <button class="btn-game" style="background:var(--sari); color:black; width:auto; padding:10px 40px;" onclick="addPField()">+ ÖĞRENCİ EKLE</button>
+    <button class="btn-game" style="background:var(--mavi); width:auto; padding:12px 60px; margin-top:20px;" onclick="start()">BAŞLAT 🚀</button>
+</div>
+
+<div id="adminUI">
+    <h3>Soru Yönetimi</h3>
+    <div id="adminQuestions" style="max-height: 200px; overflow-y: auto;"></div>
+    <button class="btn-game" style="background:#444;" onclick="document.getElementById('adminUI').style.display='none'">KAPAT</button>
+</div>
+
+<script>
+    let players = [], cur = 0, activeB = null, squares = [], isChance = false;
+    let content = [
+        { n: "Türkiye", c: "tr", d: "😊", s: "Eve habersiz gelen misafire çay ikram etmek." },
+        { n: "Japonya", c: "jp", d: "🙇", s: "Hediye alırken saygı için eğilmek." },
+        { n: "ABD", c: "us", d: "😠", s: "Servis sonrası hiç bahşiş bırakmamak." },
+        { n: "Filistin", c: "ps", d: "❤️", s: "Misafire Arap Kahvesi sunmak." }
+    ];
+
+    function start() {
+        const ins = document.querySelectorAll('.p-input');
+        ins.forEach((i, idx) => { if(i.value.trim()!="") players.push({name: i.value, pos: 0, pul: 0, jail: 0, color: ['#9b59b6','#ff78cb','#3498db','#f1c40f'][idx%4]}); });
+        document.getElementById('lobby').style.display = 'none';
+        initBoard(); updateUI();
+    }
+
+    function initBoard() {
+        const b = document.getElementById('board');
+        for(let i=0; i<36; i++) {
+            const sq = document.createElement('div');
+            sq.className = 'square' + (i===13?' kodes':'') + (i===0?' start':'');
+            sq.innerText = i===0?'🏁':(i===13?'🔒':i);
+            b.appendChild(sq); squares.push(sq);
+        }
+    }
+
+    function drawCard() {
+        const p = players[cur];
+        if(p.jail > 0) {
+            if(p.pul >= 5 && confirm("5 Pul verip çıkmak ister misin?")) { p.pul -= 5; p.jail = 0; }
+            else { p.jail--; nextTurn(); return; }
+        }
+        activeB = content[Math.floor(Math.random() * content.length)];
+        isChance = false;
+        showStage('mod-quiz', 'stage-flag');
+        document.getElementById('qFlag').src = `https://flagcdn.com/w320/${activeB.c}.png`;
+        document.getElementById('cardInfo').innerText = "KART #" + (Math.floor(Math.random()*50)+1);
+    }
+
+    function checkFlag() {
+        const input = document.getElementById('flagIn').value.trim();
+        if(input.toLowerCase() === activeB.n.toLowerCase()) {
+            animateToBin();
+            fireConfetti();
+            setTimeout(() => { alert("Harika! Bayrağı bildin. Şimdi kültür sorusu!"); startEmotionStage(false); }, 1200);
+        } else {
+            document.getElementById('correctReveal').innerText = "Yanlış! Bu " + activeB.n + " bayrağıydı.";
+            showStage('mod-quiz', 'stage-fail');
+        }
+    }
+
+    function animateToBin() {
+        const bin = document.getElementById('bin-' + activeB.c);
+        const img = document.getElementById('qFlag');
+        const flying = document.createElement('img');
+        flying.src = img.src; flying.className = 'flying-card';
+        const rect = img.getBoundingClientRect();
+        flying.style.top = rect.top + "px"; flying.style.left = rect.left + "px";
+        document.body.appendChild(flying);
+        const binRect = bin.getBoundingClientRect();
+        bin.classList.add('bin-active');
+        setTimeout(() => {
+            flying.style.top = binRect.top + "px"; flying.style.left = binRect.left + "px";
+            flying.style.transform = "scale(0.1) rotate(360deg)"; flying.style.opacity = "0";
+        }, 50);
+        setTimeout(() => { 
+            bin.classList.remove('bin-active'); flying.remove();
+            const count = document.getElementById('count-' + activeB.c);
+            if(count) count.innerText = parseInt(count.innerText) + 1;
+        }, 1100);
+    }
+
+    function fireConfetti() {
+        const colors = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6'];
+        for(let i=0; i<30; i++) {
+            const c = document.createElement('div');
+            c.className = 'confetti';
+            c.style.left = Math.random() * 100 + "vw";
+            c.style.backgroundColor = colors[Math.floor(Math.random()*colors.length)];
+            c.style.animationDuration = (Math.random() * 2 + 1) + "s";
+            document.body.appendChild(c);
+            setTimeout(() => c.remove(), 3000);
+        }
+    }
+
+    function startEmotionStage(chance) {
+        isChance = chance;
+        showStage('mod-quiz', 'stage-emotion');
+        document.getElementById('scenarioText').innerText = activeB.n + ": " + activeB.s;
+        const emos = [{e:"😊",t:"Samimi"},{e:"🙇",t:"Saygılı"},{e:"😠",t:"Kızgın"},{e:"❤️",t:"Dostluk"}];
+        document.getElementById('palette').innerHTML = emos.map(i => `
+            <button class="btn-game" style="font-size:1.1rem; padding:8px;" onclick="checkEmo('${i.e}')">${i.e}<br><small style="font-size:0.5rem">${i.t}</small></button>
+        `).join('');
+    }
+
+    function checkEmo(e) {
+        if(e === activeB.d) {
+            alert("Harika! Bildin.");
+            if(isChance) nextTurn(); else win(1);
+        } else {
+            alert("Yanlış! Cevap '" + activeB.d + "' olmalıydı.");
+            players[cur].jail = 2; nextTurn();
+        }
+    }
+
+    function win(steps) {
+        players[cur].pos = (players[cur].pos + steps) % 36;
+        players[cur].pul += steps;
+        if(players[cur].pos % 5 === 0) players[cur].pul += 5;
+        nextTurn();
+    }
+
+    function nextTurn() {
+        cur = (cur + 1) % players.length;
+        document.getElementById('flagIn').value = "";
+        showStage('mod-draw'); updateUI();
+    }
+
+    function showStage(mod, stage) {
+        document.getElementById('mod-draw').style.display = (mod==='mod-draw'?'block':'none');
+        document.getElementById('mod-quiz').style.display = (mod==='mod-quiz'?'block':'none');
+        if(mod==='mod-quiz') {
+            document.getElementById('stage-flag').style.display = (stage==='stage-flag'?'block':'none');
+            document.getElementById('stage-fail').style.display = (stage==='stage-fail'?'block':'none');
+            document.getElementById('stage-emotion').style.display = (stage==='stage-emotion'?'block':'none');
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('scoreList').innerHTML = players.map((p, i) => `
+            <div style="padding:10px; border-radius:12px; margin-bottom:5px; background:${i===cur?'var(--sari)':'white'}; color:${i===cur?'black':'#555'}; font-weight:bold;">
+                ${p.name} 💰${p.pul} | 👣${p.pos}
+            </div>`).join('');
+        document.getElementById('turnLabel').innerText = "Sıra: " + players[cur].name;
+        document.querySelectorAll('.pawn').forEach(p => p.remove());
+        players.forEach((p, i) => {
+            const pawn = document.createElement('div'); pawn.className = 'pawn'; pawn.style.backgroundColor = p.color;
+            pawn.style.top = (5 + i*15) + "px"; squares[p.pos].appendChild(pawn);
+        });
+    }
+
+    function openAdmin() { if(prompt("Şifre:") === "1234") document.getElementById('adminUI').style.display='block'; }
+    function addPField() {
+        const div = document.getElementById('pInputList');
+        const i = document.createElement('input'); i.className = 'p-input'; i.placeholder = (div.children.length + 1) + ". Öğrenci";
+        i.style.cssText = "padding:12px; margin:12px; border-radius:15px; width:250px;"; div.appendChild(i);
+    }
+</script>
+</body>
+</html>
